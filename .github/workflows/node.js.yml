@@ -26,8 +26,6 @@ jobs:
       with:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
-    - run: npm ci
-    - run: npm run build --if-present
+        cache-dependency-path: vs-code-extension/package-lock.json
     - run: npm install --global vsce
     - run: cd ./vs-code-extension && npm ci && npm run package && cd ..
-    - run: npm test

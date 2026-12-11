@@ -4,25 +4,6 @@
     // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
-        {
-            "name": "Launch GCodeDebugger in Edge against localhost",
-            "request": "launch",
-            "type": "pwa-msedge",
-            "url": "http://localhost:3000",
-            "webRoot": "${workspaceFolder}"
-        },
-        {
-            "type": "pwa-chrome",
-            "request": "launch",
-            "name": "Launch GCodeDebugger in Chrome against localhost",
-            "url": "http://localhost:3000",
-            "webRoot": "${workspaceFolder}/src",
-            "sourceMapPathOverrides": {
-                "meteor://💻app/*": "${workspaceFolder}/*",
-                "webpack:///./~/*": "${workspaceFolder}/node_modules/*",
-                "webpack://?:*/*": "${workspaceFolder}/*"
-            }
-        },
         { 
             "name": "Run Extension",
             "type": "extensionHost",
