@@ -170,7 +170,7 @@ node qaRun.js [<QA project folder | folder with posts | post.cps>] [--units both
 It reads the QA settings from your VS Code user settings, writes `output/qa-report.md` and `output/qa-report.json` and never accepts outputs. Exit code: 0 all passed, 1 problems or new outputs to review, 2 setup error.
 
 # About
-Autodesk Fusion Post Processor Utility for Visual Studio Code © 2017 Autodesk, Inc.  All rights reserved.  
+Autodesk Fusion Post Processor Utility for Visual Studio Code © 2017-2026 Autodesk, Inc.  All rights reserved.  
 
 All use of this Software is subject to the Autodesk terms of service accepted accepted upon access or use of this Service or made available on the Autodesk webpage.  Autodesk terms of service for Autodesk’s various web services can be found [here](https://www.autodesk.com/company/legal-notices-trademarks/terms-of-service-autodesk360-web-services).
 
