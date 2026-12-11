@@ -1,6 +1,6 @@
-# Autodesk Fusion 360 Post Editor for Visual Studio Code
+# Autodesk Fusion Post Editor for Visual Studio Code
 
-Welcome to the Autodesk Fusion 360 Post Utility extension for Visual Studio Code (https://code.visualstudio.com/). This extension adds several functions that will aid you when working on post development specifically for Fusion 360, Inventor CAM and HSMWorks. Please note that this utility is not compatible with FeatureCAM, PartMarker and PowerMILL.
+Welcome to the Autodesk Fusion Post Utility extension for Visual Studio Code (https://code.visualstudio.com/). This extension adds several functions that will aid you when working on post development specifically for Autodesk Fusion, Inventor CAM and HSMWorks. Please note that this utility is not compatible with FeatureCAM, PartMarker and PowerMILL.
 
 To learn more about the CAM solutions see: https://www.autodesk.com/solutions/manufacturing/cam
 
@@ -31,7 +31,7 @@ https://cam.autodesk.com/posts/reference/index.html
 
 
 ## Goals
-The goal of this project is to build a community that will create a great post-authoring experience in Fusion 360.
+The goal of this project is to build a community that will create a great post-authoring experience in Autodesk Fusion.
 We want the post-authoring experience to be as simple and transparent as possible, providing all the information a post-author needs.
 
 ## Contributions
@@ -40,7 +40,7 @@ In order to clarify the intellectual property license granted with Contributions
 [see CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Trademarks
-The license does not grant permission to use the trade names, trademarks, service marks, or product names of Autodesk, except as required for reasonable and customary use in describing the origin of the work and reproducing the content of any notice file. Autodesk, the Autodesk logo, Inventor HSM, HSMWorks, HSMXpress, Fusion 360, FeatureCAM, PartMarker, and PowerMILL are registered trademarks or trademarks of Autodesk, Inc., and/or its subsidiaries and/or affiliates in the USA and/or other countries. All other brand names, product names, or trademarks belong to their respective holders. Autodesk is not responsible for typographical or graphical errors that may appear in this document.
+The license does not grant permission to use the trade names, trademarks, service marks, or product names of Autodesk, except as required for reasonable and customary use in describing the origin of the work and reproducing the content of any notice file. Autodesk, the Autodesk logo, Inventor HSM, HSMWorks, HSMXpress, Fusion, FeatureCAM, PartMarker, and PowerMILL are registered trademarks or trademarks of Autodesk, Inc., and/or its subsidiaries and/or affiliates in the USA and/or other countries. All other brand names, product names, or trademarks belong to their respective holders. Autodesk is not responsible for typographical or graphical errors that may appear in this document.
 
 ## Building the VSCode extension
 
@@ -50,7 +50,7 @@ The license does not grant permission to use the trade names, trademarks, servic
 - You can now install the package in VS-Code
 
 
-# Autodesk Fusion 360 Post Editor for Visual Studio Code  2023 © 2022 Autodesk Inc.  All rights reserved.  
+# Autodesk Fusion Post Editor for Visual Studio Code © 2017-2026 Autodesk, Inc. All rights reserved.  
 
 This open-source project is made available under the MIT license available at [https://github.com/Autodesk/cam-posteditor/blob/master/LICENSE.txt] 
 
