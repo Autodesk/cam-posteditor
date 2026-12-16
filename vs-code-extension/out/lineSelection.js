@@ -181,6 +181,9 @@ class LineSelection {
                             (0, postRunner_1.moveLine)(lineToMoveTo, this.engine.postFile);
                         }
                     }
+                    else {
+                        vscode.window.setStatusBarMessage('No post line is recorded for this output line. Post process again to refresh the debug information.', 5000);
+                    }
                     this.amountToMove++;
                     moved = true;
                 }

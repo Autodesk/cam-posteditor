@@ -38,6 +38,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.delay = delay;
 exports.execFileAsync = execFileAsync;
 exports.fileExists = fileExists;
+exports.isExecutableFile = isExecutableFile;
+exports.describeLaunchError = describeLaunchError;
 exports.ensureDir = ensureDir;
 exports.removeFilesInFolder = removeFilesInFolder;
 exports.getFilesFromDirRecursive = getFilesFromDirRecursive;
@@ -80,6 +82,37 @@ function fileExists(filePath) {
     catch {
         return false;
     }
+}
+/** True for a regular file this computer can run: an .exe on Windows, a file with execute permission elsewhere. */
+function isExecutableFile(filePath) {
+    if (!filePath)
+        return false;
+    try {
+        if (!fs.statSync(filePath).isFile())
+            return false;
+        if (process.platform === 'win32')
+            return /\.exe$/i.test(filePath);
+        fs.accessSync(filePath, fs.constants.X_OK);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+/** A readable message when a program could not be started at all, or undefined for any other error. */
+function describeLaunchError(err, exe) {
+    const code = err?.code;
+    if (typeof code !== 'string' || !(err.syscall ?? '').startsWith('spawn'))
+        return undefined;
+    const reasons = {
+        ENOENT: 'the file does not exist',
+        EACCES: 'it is not allowed to run, or is a folder',
+        ENOEXEC: 'it is not a program for this computer',
+        EBADARCH: 'it is built for a different processor',
+        EPERM: 'the operating system blocked it',
+    };
+    const reason = reasons[code] ?? `error ${code}`;
+    return `The post executable "${exe}" could not be started: ${reason}. Select the post executable of your Fusion installation.`;
 }
 function ensureDir(dir) {
     fs.mkdirSync(dir, { recursive: true });
