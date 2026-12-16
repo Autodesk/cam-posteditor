@@ -865,11 +865,11 @@ class QaTestRunner {
             }
         }
         let exe = this.engine.getPostExecutablePath();
-        if (!(0, utils_1.fileExists)(exe)) {
+        if (!(0, utils_1.isExecutableFile)(exe)) {
             await this.engine.locatePostExe(true);
             exe = this.engine.getPostExecutablePath();
         }
-        return (0, utils_1.fileExists)(exe) ? exe : undefined;
+        return (0, utils_1.isExecutableFile)(exe) ? exe : undefined;
     }
     async getEngineVersion(exe) {
         if (this.engineVersions.has(exe))

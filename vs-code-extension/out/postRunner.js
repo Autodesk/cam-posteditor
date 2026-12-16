@@ -181,6 +181,59 @@ function resolveExternalDiffToolPath(out) {
     out.errorMessage = undefined;
     return candidate;
 }
+/** The post executables of the versioned Fusion install folders below root that exist, most recently installed first. */
+function newestInstalls(root, toExe) {
+    let dirs;
+    try {
+        dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory());
+    }
+    catch {
+        return [];
+    }
+    return dirs
+        .map(d => toExe(path.join(root, d.name)))
+        .map(exe => {
+        try {
+            return { exe, time: fs.statSync(exe).mtimeMs };
+        }
+        catch {
+            return undefined;
+        }
+    })
+        .filter(Boolean)
+        .sort((a, b) => b.time - a.time)
+        .map(c => c.exe);
+}
+/** The post executable for a picked file; a picked Fusion app bundle or CAM360 folder resolves to the post inside it. */
+function resolvePickedPostExe(picked, macRelative, winRelative) {
+    try {
+        if (!fs.statSync(picked).isDirectory())
+            return picked;
+    }
+    catch {
+        return picked;
+    }
+    const relative = process.platform === 'win32' ? winRelative : macRelative;
+    const inside = [
+        path.join(picked, 'Contents', 'Libraries', 'Applications', 'CAM360', relative),
+        path.join(picked, 'Applications', 'CAM360', relative),
+        path.join(picked, relative),
+    ];
+    return inside.find(exe => (0, utils_1.isExecutableFile)(exe)) ?? picked;
+}
+function isPostExecutableName(exe) {
+    return path.basename(exe).toLowerCase().startsWith('post');
+}
+function postExeDialogOptions() {
+    // On macOS the post engine is inside the Fusion app bundle, so allow picking the bundle itself.
+    return { canSelectFiles: true, canSelectFolders: process.platform === 'darwin', filters: {} };
+}
+function postExeSelectionError(selected) {
+    const expected = process.platform === 'win32'
+        ? 'post.exe in the Applications\\CAM360 folder of your Fusion installation'
+        : 'the Autodesk Fusion app, or the post file in Contents/Libraries/Applications/CAM360 inside it';
+    return `"${selected}" is not a post executable. Select ${expected}.`;
+}
 class PostEngine {
     constructor(context) {
         this.context = context;
@@ -233,7 +286,7 @@ class PostEngine {
     }
     // ── Post executable management ──────────────────────────────────
     getPostExecutablePath() {
-        if (!(0, utils_1.fileExists)(this.postExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
             this.postExecutable = config.get('postExecutablePath');
         }
         return this.postExecutable;
@@ -250,7 +303,7 @@ class PostEngine {
                 this.postExecutable = fromConfig;
                 this._cachedPostVersion = null;
             }
-            if (!(0, utils_1.fileExists)(this.postExecutable)) {
+            if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
                 this.locatePostExe(true);
             }
         }
@@ -272,11 +325,32 @@ class PostEngine {
         const action = await vscode.window.showInformationMessage((autoFind ? 'Post executable cannot be found. ' : '') + 'Please select your post executable', 'Browse...');
         if (action !== 'Browse...')
             return;
-        const uris = await vscode.window.showOpenDialog({ canSelectFiles: true, filters: {} });
+        await this.browseForPostExe();
+    }
+    /**
+     * Shows why the post executable could not be started, offering to select another one. True if err was a launch error.
+     * onlyOnce: report a given executable a single time, for runs the user did not start (e.g. reading the properties).
+     */
+    reportLaunchError(err, exe, onlyOnce = false) {
+        const message = (0, utils_1.describeLaunchError)(err, exe);
+        if (!message)
+            return false;
+        if (onlyOnce && this._reportedLaunchError === exe)
+            return true;
+        this._reportedLaunchError = exe;
+        vscode.window.showErrorMessage(message, 'Browse...').then(action => {
+            if (action === 'Browse...')
+                this.browseForPostExe();
+        });
+        return true;
+    }
+    async browseForPostExe() {
+        const uris = await vscode.window.showOpenDialog(postExeDialogOptions());
         if (!uris?.[0])
             return;
-        const selected = uris[0].fsPath;
-        if ((0, utils_1.fileExists)(selected) && selected.toLowerCase().includes('post')) {
+        const selected = resolvePickedPostExe(uris[0].fsPath, 'post', 'post.exe');
+        if ((0, utils_1.isExecutableFile)(selected) && isPostExecutableName(selected)) {
+            this._reportedLaunchError = undefined;
             this.postExecutable = selected;
             config.update('postExecutablePath', selected, true);
             this.clearPostVersionCache();
@@ -284,7 +358,7 @@ class PostEngine {
             vscode.window.showInformationMessage('Post processor location updated.');
         }
         else {
-            vscode.window.showErrorMessage('The selected file is invalid or does not exist.');
+            vscode.window.showErrorMessage(postExeSelectionError(selected));
         }
     }
     async locateSecondaryPostExe(autoFind) {
@@ -299,46 +373,51 @@ class PostEngine {
         const action = await vscode.window.showInformationMessage((autoFind ? 'Secondary post executable cannot be found. ' : '') + 'Please select your secondary post executable', 'Browse...');
         if (action !== 'Browse...')
             return;
-        const uris = await vscode.window.showOpenDialog({ canSelectFiles: true, filters: {} });
+        const uris = await vscode.window.showOpenDialog(postExeDialogOptions());
         if (!uris?.[0])
             return;
-        const selected = uris[0].fsPath;
-        if ((0, utils_1.fileExists)(selected) && selected.toLowerCase().includes('post')) {
+        const selected = resolvePickedPostExe(uris[0].fsPath, path.join('post-legacy', 'post'), path.join('post-legacy', 'post.exe'));
+        if ((0, utils_1.isExecutableFile)(selected) && isPostExecutableName(selected)) {
             this.secondaryPostExecutable = selected;
             config.update('secondaryPostExecutablePath', selected, true);
             vscode.window.showInformationMessage('Secondary post processor location updated.');
         }
         else {
-            vscode.window.showErrorMessage('The selected file is invalid or does not exist.');
+            vscode.window.showErrorMessage(postExeSelectionError(selected));
         }
     }
     findFusionPostExe(winRelative, macRelative) {
         const locations = ['develop', 'pre-production', 'production'];
+        const candidates = [];
         if (process.platform === 'win32') {
+            const webdeploy = path.join(process.env.LOCALAPPDATA ?? '', 'Autodesk', 'webdeploy');
             for (const loc of locations) {
-                const ini = path.join(process.env.LOCALAPPDATA ?? '', 'autodesk', 'webdeploy', loc, '6a0c9611291d45bb9226980209917c3d', 'FusionLauncher.exe.ini');
-                if (!(0, utils_1.fileExists)(ini))
-                    continue;
-                const lines = fs.readFileSync(ini, 'utf16le').split('\n');
-                for (const line of lines) {
-                    if (line.toLowerCase().includes('fusion360.exe')) {
-                        const installDir = line.substring(8, line.length - 16);
-                        const exe = path.join(installDir, 'Applications', 'CAM360', winRelative);
-                        if ((0, utils_1.fileExists)(exe))
-                            return exe;
+                const ini = path.join(webdeploy, loc, '6a0c9611291d45bb9226980209917c3d', 'FusionLauncher.exe.ini');
+                if ((0, utils_1.fileExists)(ini)) {
+                    const lines = fs.readFileSync(ini, 'utf16le').split('\n');
+                    for (const line of lines) {
+                        if (line.toLowerCase().includes('fusion360.exe')) {
+                            const installDir = line.substring(8, line.length - 16);
+                            candidates.push(path.join(installDir, 'Applications', 'CAM360', winRelative));
+                        }
                     }
                 }
+                candidates.push(...newestInstalls(path.join(webdeploy, loc), dir => path.join(dir, 'Applications', 'CAM360', winRelative)));
             }
         }
         else {
+            const webdeploy = path.join(process.env.HOME ?? '', 'Library', 'Application Support', 'Autodesk', 'webdeploy');
             for (const loc of locations) {
                 const suffix = loc !== 'production' ? ` [${loc}]` : '';
-                const exe = path.join(process.env.HOME ?? '', 'Library', 'application support', 'autodesk', 'webdeploy', loc, `Autodesk Fusion${suffix}.app`, 'contents', 'libraries', 'applications', 'CAM360', macRelative);
-                if ((0, utils_1.fileExists)(exe))
-                    return exe;
+                const inApp = (app) => path.join(app, 'Contents', 'Libraries', 'Applications', 'CAM360', macRelative);
+                for (const appName of [`Autodesk Fusion${suffix}.app`, `Autodesk Fusion 360${suffix}.app`]) {
+                    // The link next to the versioned folders points at the current version, but is not always there.
+                    candidates.push(inApp(path.join(webdeploy, loc, appName)));
+                    candidates.push(...newestInstalls(path.join(webdeploy, loc), dir => inApp(path.join(dir, appName))));
+                }
             }
         }
-        return undefined;
+        return candidates.find(exe => (0, utils_1.isExecutableFile)(exe));
     }
     // ── CPS path helpers ────────────────────────────────────────────
     getCpsPath() {
@@ -457,7 +536,7 @@ class PostEngine {
     // ── Interrogation ───────────────────────────────────────────────
     async interrogatePost(cpsPath) {
         const exePath = this.getPostExecutablePath();
-        if (!(0, utils_1.fileExists)(exePath))
+        if (!(0, utils_1.isExecutableFile)(exePath))
             return undefined;
         const hash = (0, utils_1.getHash)(cpsPath);
         const tempPath = path.join(this.propertyTempDir, `${hash}_temp.json`);
@@ -479,7 +558,8 @@ class PostEngine {
             catch { /* ignore */ }
             return JSON.parse(content);
         }
-        catch {
+        catch (err) {
+            this.reportLaunchError(err, exePath, true);
             try {
                 fs.unlinkSync(tempPath);
             }
@@ -583,7 +663,7 @@ class PostEngine {
     }
     async runPostForFile(cncPath, outputPath, forRegressionTest = false) {
         const postLocation = this.getCpsPath();
-        if (!postLocation || !(0, utils_1.fileExists)(this.postExecutable))
+        if (!postLocation || !(0, utils_1.isExecutableFile)(this.postExecutable))
             return false;
         (0, utils_1.ensureDir)(path.dirname(outputPath));
         const params = this.createParametersForFile(postLocation, cncPath, outputPath, forRegressionTest);
@@ -603,7 +683,7 @@ class PostEngine {
     }
     /** Run post with explicit paths (e.g. instrumented temp .cps). Uses this.postFile for property cache. noDebugAll: omit --debugall so output has no !DEBUG: lines (e.g. for Show debug). */
     async runPostWithPaths(postPath, cncPath, outputPath, noDebugAll = false) {
-        if (!(0, utils_1.fileExists)(this.postExecutable))
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable))
             return false;
         (0, utils_1.ensureDir)(path.dirname(outputPath));
         const params = this.createParametersForFile(postPath, cncPath, outputPath, false, noDebugAll);
@@ -968,9 +1048,9 @@ class PostEngine {
             return;
         }
         this.postFile = postPath;
-        if (!(0, utils_1.fileExists)(this.postExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
             await this.locatePostExe(true);
-            if (!(0, utils_1.fileExists)(this.postExecutable)) {
+            if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
                 vscode.window.showWarningMessage('Post executable not found.');
                 return;
             }
@@ -1050,9 +1130,9 @@ class PostEngine {
             vscode.window.showWarningMessage('Select one or more CNC files in the Regression test view.');
             return false;
         }
-        if (!(0, utils_1.fileExists)(this.postExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
             await this.locatePostExe(true);
-            if (!(0, utils_1.fileExists)(this.postExecutable))
+            if (!(0, utils_1.isExecutableFile)(this.postExecutable))
                 return false;
         }
         (0, utils_1.removeFilesInFolder)(this.regressionTestOutputDir);
@@ -1204,11 +1284,11 @@ class PostEngine {
             vscode.window.showWarningMessage('The active document is not a postprocessor file.');
             return;
         }
-        if (!this.cncFile) {
+        if (!this.cncFile || !(0, utils_1.fileExists)(this.cncFile)) {
             await this.selectCNCFromQuickPick('autodesk.post.postProcess');
             return;
         }
-        if (!(0, utils_1.fileExists)(this.postExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
             await this.locatePostExe(true);
         }
         (0, utils_1.removeFilesInFolder)(this.outputDir);
@@ -1303,6 +1383,8 @@ class PostEngine {
                 vscode.window.showErrorMessage('Post processing failed due to timeout.');
                 return;
             }
+            if (this.reportLaunchError(err, this.postExecutable))
+                return;
             if ((0, utils_1.fileExists)(this.logPath)) {
                 vscode.window.showInformationMessage('Post processing failed, see the log for details.');
                 await (0, utils_1.showOutputFile)(this.logPath, vscode.ViewColumn.Two);
@@ -1321,22 +1403,22 @@ class PostEngine {
             vscode.window.showWarningMessage('The active document is not a postprocessor file.');
             return;
         }
-        if (!(0, utils_1.fileExists)(this.postExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
             await this.locatePostExe(true);
-            if (!(0, utils_1.fileExists)(this.postExecutable)) {
+            if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
                 await this.locatePostExe(false);
                 return;
             }
         }
         this.secondaryPostExecutable = config.get('secondaryPostExecutablePath');
-        if (!(0, utils_1.fileExists)(this.secondaryPostExecutable)) {
+        if (!(0, utils_1.isExecutableFile)(this.secondaryPostExecutable)) {
             await this.locateSecondaryPostExe(true);
-            if (!(0, utils_1.fileExists)(this.secondaryPostExecutable)) {
+            if (!(0, utils_1.isExecutableFile)(this.secondaryPostExecutable)) {
                 await this.locateSecondaryPostExe(false);
                 return;
             }
         }
-        if (!this.cncFile) {
+        if (!this.cncFile || !(0, utils_1.fileExists)(this.cncFile)) {
             await this.selectCNCFromQuickPick('autodesk.post.postCompare');
             return;
         }
@@ -1348,8 +1430,9 @@ class PostEngine {
         try {
             await (0, utils_1.execFileAsync)(this.postExecutable, params, { timeout });
         }
-        catch {
-            vscode.window.showInformationMessage('Primary post processing failed. Post process separately to troubleshoot.');
+        catch (err) {
+            if (!this.reportLaunchError(err, this.postExecutable))
+                vscode.window.showInformationMessage('Primary post processing failed. Post process separately to troubleshoot.');
             return;
         }
         try {
@@ -1359,6 +1442,11 @@ class PostEngine {
             const e = err;
             if (e.signal === 'SIGTERM') {
                 vscode.window.showErrorMessage('Secondary post processing failed due to timeout.');
+                return;
+            }
+            const launchError = (0, utils_1.describeLaunchError)(err, this.secondaryPostExecutable);
+            if (launchError) {
+                vscode.window.showErrorMessage(launchError);
                 return;
             }
             if ((0, utils_1.fileExists)(this.secondaryLogPath)) {
@@ -1498,7 +1586,8 @@ class PostEngine {
         }
         catch (err) {
             const e = err;
-            vscode.window.showErrorMessage(`Merge failed: ${e.stderr ?? err.message}`);
+            if (!this.reportLaunchError(err, this.postExecutable))
+                vscode.window.showErrorMessage(`Merge failed: ${e.stderr ?? err.message}`);
         }
     }
     // ── Encrypt / Decrypt ───────────────────────────────────────────
@@ -1530,8 +1619,9 @@ class PostEngine {
                 vscode.window.showInformationMessage('Decryption successful. If the password was correct, the unprotected post will be in the same directory.');
             }
         }
-        catch {
-            vscode.window.showErrorMessage(`${encrypt ? 'Encryption' : 'Decryption'} failed.`);
+        catch (err) {
+            if (!this.reportLaunchError(err, this.postExecutable))
+                vscode.window.showErrorMessage(`${encrypt ? 'Encryption' : 'Decryption'} failed.`);
         }
     }
     // ── Version ─────────────────────────────────────────────────────
@@ -1544,7 +1634,7 @@ class PostEngine {
             return this._cachedPostVersion;
         this.ensurePostKernel();
         try {
-            if (!(0, utils_1.fileExists)(this.postExecutable)) {
+            if (!(0, utils_1.isExecutableFile)(this.postExecutable)) {
                 this._cachedPostVersion = '';
                 return '';
             }

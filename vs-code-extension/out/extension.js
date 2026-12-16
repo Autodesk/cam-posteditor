@@ -257,8 +257,12 @@ function activate(context) {
     vscode.workspace.onDidSaveTextDocument(doc => onDocumentSaved(doc, engine));
     vscode.window.onDidChangeActiveTextEditor(() => { setEmbeddedEslintRules(context); updateCallStackDecorations(vscode.window.activeTextEditor); });
     vscode.workspace.onDidChangeTextDocument(e => {
-        if (vscode.window.activeTextEditor && e.document === vscode.window.activeTextEditor.document)
-            updateCallStackDecorations(vscode.window.activeTextEditor);
+        // Runs on every edit in every file, so a failure here must never surface as an extension error.
+        try {
+            if (vscode.window.activeTextEditor && e.document === vscode.window.activeTextEditor.document)
+                updateCallStackDecorations(vscode.window.activeTextEditor);
+        }
+        catch { /* decorations are refreshed on the next post */ }
     });
     // Catch first-open of debuggedfile.nc when preserveFocus keeps .cps active
     vscode.window.onDidChangeVisibleTextEditors(editors => {
@@ -390,7 +394,7 @@ function activate(context) {
         let maxLen = 0;
         const useDetailed = stored?.decorationMode === 'inline-detailed';
         for (const a of annotations) {
-            if (a.line >= doc.lineCount) continue;
+            if (!Number.isInteger(a?.line) || a.line < 0 || a.line >= doc.lineCount) continue;
             const fn = (useDetailed && a.ofn) ? a.ofn : a.fn;
             const ln = (useDetailed && a.oln != null) ? a.oln : a.ln;
             const annotationText = ln != null ? `(→ ${fn} ln:${ln})` : `(→ ${fn})`;
