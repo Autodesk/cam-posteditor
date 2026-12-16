@@ -39,9 +39,9 @@ function stripHtml(html) {
     .replace(/<a\s+[^>]*class="el"[^>]*>([^<]*)<\/a>/gi, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#160;|&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -50,10 +50,10 @@ function decodeEntities(text) {
   if (!text) return '';
   return text
     .replace(/&#160;|&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
-    .replace(/&#39;/g, "'");
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 
 function sanitizeDocText(text) {
