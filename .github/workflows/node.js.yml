@@ -9,6 +9,9 @@ on:
   pull_request:
     branches: [ "master" ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -27,5 +30,4 @@ jobs:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
         cache-dependency-path: vs-code-extension/package-lock.json
-    - run: npm install --global vsce
     - run: cd ./vs-code-extension && npm ci && npm run package && cd ..

@@ -1049,6 +1049,10 @@
 	"devDependencies": {
 		"@types/node": "^18.0.0",
 		"@types/vscode": "^1.75.0",
+		"@vscode/vsce": "4.1.1",
 		"typescript": "^5.3.0"
+	},
+	"overrides": {
+		"minimatch": "^11.0.8"
 	}
 }
