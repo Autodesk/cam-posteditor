@@ -1693,7 +1693,7 @@ class PostEngine {
                     lines[i] = stripped.replace(`minimumRevision=${revMatch[0]}`, `minimumRevision = ${requiredRev}`) + '\n';
                 }
             }
-            lines[i] = lines[i].replace('\r', '\r\n');
+            lines[i] = lines[i].replace(/\r$/, '\r\n');
         }
         lines.push('\r\n' +
             'function setProperty(property, value) {\r\n' +
