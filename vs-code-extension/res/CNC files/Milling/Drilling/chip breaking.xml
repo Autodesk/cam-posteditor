@@ -6,8 +6,8 @@
 <parameter name='http://www.cimco-software.com/namespace/nc/parameter/product-id' value='fusion360' type='string'/>
 <parameter name='http://www.cimco-software.com/namespace/nc/parameter/generated-by' value='Fusion 360 CAM 2.0.3706' type='string'/>
 <parameter name='http://www.cimco-software.com/namespace/nc/parameter/generated-at' value='Tuesday, November 7, 2017 11:38:44 AM' type='string'/>
-<parameter name='http://www.cimco-software.com/namespace/nc/parameter/hostname' value='BIRPC0NZGPW.ads.autodesk.com' type='string'/>
-<parameter name='http://www.cimco-software.com/namespace/nc/parameter/username' value='robertg' type='string'/>
+<parameter name='http://www.cimco-software.com/namespace/nc/parameter/hostname' value='cnc-workstation.example.test' type='string'/>
+<parameter name='http://www.cimco-software.com/namespace/nc/parameter/username' value='cncuser' type='string'/>
 <parameter name='http://www.cimco-software.com/namespace/nc/parameter/document-path' value='Post Processor Benchmark - Milling_MM' type='string'/>
 <parameter name='leads-supported' value='1' type='integer'/>
 <parameter name='http://www.cimco-software.com/namespace/nc/parameter/job-description' value='Setup for Metric tools' type='string'/>
